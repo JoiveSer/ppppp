@@ -96,7 +96,10 @@ void main() {
     expect(library.error, isNull);
     await tester.tap(find.text('Файлы'));
     await tester.pumpAndSettle();
-    final importedRow = find.widgetWithText(ListTile, name);
+    final importedRow = find.descendant(
+      of: find.byKey(const PageStorageKey<String>('collection')),
+      matching: find.widgetWithText(ListTile, name),
+    );
     expect(importedRow, findsOneWidget);
     await tester.tap(importedRow);
 
@@ -106,7 +109,7 @@ void main() {
     );
     final track = library.tracks.singleWhere((track) => track.title == name);
     expect(library.current, track);
-    expect(library.listenedTo(track), greaterThan(Duration.zero));
+    await _waitFor(tester, () => library.listenedTo(track) > Duration.zero);
     await tester.tap(find.byTooltip('Пауза'));
     await _waitFor(tester, () => !library.player.playing);
     await library.flush();
@@ -114,6 +117,12 @@ void main() {
 
     await tester.tap(find.text('История'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, name), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const PageStorageKey<String>('history')),
+        matching: find.widgetWithText(ListTile, name),
+      ),
+      findsOneWidget,
+    );
   });
 }

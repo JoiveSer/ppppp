@@ -53,6 +53,10 @@ jobs:
           )"
           xcrun simctl boot "$device"
           echo "KONTUR_SIMULATOR=$device" >> "$GITHUB_ENV"
+      - name: Verify local playback in iPhone simulator
+        run: |
+          xcrun simctl bootstatus "$KONTUR_SIMULATOR" -b
+          flutter test integration_test/local_player_test.dart -d "$KONTUR_SIMULATOR" --no-pub
       - name: Build iOS simulator app
         run: |
           flutter build ios --simulator --debug --no-pub
@@ -90,9 +94,6 @@ jobs:
           path: ${{ runner.temp }}/Kontur-iOS.png
           retention-days: 14
           if-no-files-found: error
-      - name: Verify local playback in iPhone simulator
-        run: flutter test integration_test/local_player_test.dart -d "$KONTUR_SIMULATOR" --no-pub
-
   android:
     name: Analyze, test and build Android
     runs-on: ubuntu-24.04
