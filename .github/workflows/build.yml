@@ -32,13 +32,11 @@ jobs:
           git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - name: Generate the standard platform projects
-        run: |
-          python3 ci/bootstrap_platforms.py "$RUNNER_TEMP/platform-template"
-          flutter pub get
+      - name: Restore locked dependencies
+        run: flutter pub get --enforce-lockfile
       - name: Build iOS simulator app
         run: |
-          flutter build ios --simulator --debug
+          flutter build ios --simulator --debug --no-pub
           ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app "$RUNNER_TEMP/Kontur-iOS-Simulator.zip"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -48,7 +46,7 @@ jobs:
           if-no-files-found: error
       - name: Build unsigned iPhone app
         run: |
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign --no-pub
           ditto -c -k --keepParent build/ios/iphoneos/Runner.app "$RUNNER_TEMP/Kontur-iOS-Unsigned.zip"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -58,7 +56,21 @@ jobs:
           if-no-files-found: error
       - name: Smoke test in iPhone simulator
         run: |
-          device="$(xcrun simctl list devices available -j | python3 -c 'import json, sys; print(next(device["udid"] for runtime in sorted(json.load(sys.stdin)["devices"].items(), reverse=True) for device in runtime[1] if device["name"].startswith("iPhone")))' )"
+          device="$(python3 - <<'PY'
+          import json
+          import subprocess
+
+          devices = json.loads(subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "-j"]
+          ))["devices"]
+          for runtime in sorted(devices, reverse=True):
+              for device in devices[runtime]:
+                  if device["name"].startswith("iPhone"):
+                      print(device["udid"])
+                      raise SystemExit(0)
+          raise SystemExit("No available iPhone simulator")
+          PY
+          )"
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           app=build/ios/iphonesimulator/Runner.app
@@ -90,28 +102,16 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-      - name: Generate the standard platform projects
-        run: |
-          python3 ci/bootstrap_platforms.py "$RUNNER_TEMP/platform-template"
-          dart format lib test
-          mkdir "$RUNNER_TEMP/generated"
-          cp -R android ios lib test .metadata "$RUNNER_TEMP/generated/"
-          flutter pub get
-          cp pubspec.lock "$RUNNER_TEMP/generated/"
-          tar -czf "$RUNNER_TEMP/generated-platforms.tar.gz" -C "$RUNNER_TEMP/generated" .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: generated-platforms
-          path: ${{ runner.temp }}/generated-platforms.tar.gz
-          retention-days: 3
-          if-no-files-found: error
+      - name: Restore locked dependencies
+        run: flutter pub get --enforce-lockfile
       - name: Analyze and test
         run: |
-          flutter analyze
-          flutter test
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze --no-pub
+          flutter test --no-pub
       - name: Build debug APK
         run: |
-          flutter build apk --debug
+          flutter build apk --debug --no-pub
           cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/Kontur-Android-debug.apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

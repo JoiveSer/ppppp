@@ -57,10 +57,9 @@ class MusicLibrary extends ChangeNotifier {
     milliseconds: _listened.values.fold(0, (total, value) => total + value),
   );
 
-  List<Track> get history => _tracks
-      .where((track) => listenedTo(track) > Duration.zero)
-      .toList()
-    ..sort((a, b) => listenedTo(b).compareTo(listenedTo(a)));
+  List<Track> get history =>
+      _tracks.where((track) => listenedTo(track) > Duration.zero).toList()
+        ..sort((a, b) => listenedTo(b).compareTo(listenedTo(a)));
 
   File _fileFor(Track track) =>
       File('${_directory.path}/${track.id}.${track.extension}');
@@ -75,9 +74,12 @@ class MusicLibrary extends ChangeNotifier {
   Future<void> initialize() async {
     await _run('Не удалось открыть медиатеку', () async {
       final support = await getApplicationSupportDirectory();
-      _directory = await Directory('${support.path}/audio').create(recursive: true);
+      _directory = await Directory(
+        '${support.path}/audio',
+      ).create(recursive: true);
       if (await _index.exists()) {
-        final data = jsonDecode(await _index.readAsString()) as Map<String, dynamic>;
+        final data =
+            jsonDecode(await _index.readAsString()) as Map<String, dynamic>;
         for (final item in data['tracks'] as List<dynamic>) {
           final track = Track(
             id: item['id'] as String,
@@ -98,7 +100,8 @@ class MusicLibrary extends ChangeNotifier {
           notifyListeners();
         }),
         player.playerStateStream.listen((state) {
-          if (!state.playing || state.processingState != ProcessingState.ready) {
+          if (!state.playing ||
+              state.processingState != ProcessingState.ready) {
             _clock.reset();
             unawaited(flush());
           }
@@ -112,67 +115,78 @@ class MusicLibrary extends ChangeNotifier {
       ]);
       ready = true;
       if (_tracks.isNotEmpty) {
-        await player.setAudioSources(_tracks.map(_sourceFor).toList(), preload: false);
+        await player.setAudioSources(
+          _tracks.map(_sourceFor).toList(),
+          preload: false,
+        );
       }
     });
   }
 
-  Future<void> importAudio() => _run('Не удалось импортировать аудио', () async {
-    if (!ready) return;
-    final selection = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: supportedTypes,
-      allowMultiple: true,
-      withData: false,
-    );
-    if (selection == null) return;
-
-    final imported = <Track>[];
-    try {
-      for (final item in selection.files) {
-        final extension = item.extension?.toLowerCase();
-        final path = item.path;
-        if (extension == null || !supportedTypes.contains(extension) || path == null) {
-          continue;
-        }
-        final track = Track(
-          id: '${DateTime.now().microsecondsSinceEpoch}-${imported.length}',
-          name: item.name,
-          extension: extension,
+  Future<void> importAudio() =>
+      _run('Не удалось импортировать аудио', () async {
+        if (!ready) return;
+        final selection = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: supportedTypes,
+          allowMultiple: true,
+          withData: false,
         );
-        final temporaryFile = File('${_fileFor(track).path}.part');
-        try {
-          await File(path).copy(temporaryFile.path);
-          await temporaryFile.rename(_fileFor(track).path);
-        } finally {
-          if (await temporaryFile.exists()) await temporaryFile.delete();
-        }
-        imported.add(track);
-      }
-      if (imported.isEmpty) {
-        error = 'В выборе нет доступных аудиофайлов';
-        return;
-      }
-      final wasEmpty = _tracks.isEmpty;
-      _tracks.addAll(imported);
-      try {
-        await _save();
-      } catch (_) {
-        _tracks.removeWhere(imported.contains);
-        rethrow;
-      }
+        if (selection == null) return;
 
-      if (wasEmpty) {
-        await player.setAudioSources(_tracks.map(_sourceFor).toList(), preload: false);
-      } else {
-        await player.addAudioSources(imported.map(_sourceFor).toList());
-      }
-    } finally {
-      for (final track in imported.where((track) => !_tracks.contains(track))) {
-        await _fileFor(track).delete();
-      }
-    }
-  });
+        final imported = <Track>[];
+        try {
+          for (final item in selection.files) {
+            final extension = item.extension?.toLowerCase();
+            final path = item.path;
+            if (extension == null ||
+                !supportedTypes.contains(extension) ||
+                path == null) {
+              continue;
+            }
+            final track = Track(
+              id: '${DateTime.now().microsecondsSinceEpoch}-${imported.length}',
+              name: item.name,
+              extension: extension,
+            );
+            final temporaryFile = File('${_fileFor(track).path}.part');
+            try {
+              await File(path).copy(temporaryFile.path);
+              await temporaryFile.rename(_fileFor(track).path);
+            } finally {
+              if (await temporaryFile.exists()) await temporaryFile.delete();
+            }
+            imported.add(track);
+          }
+          if (imported.isEmpty) {
+            error = 'В выборе нет доступных аудиофайлов';
+            return;
+          }
+          final wasEmpty = _tracks.isEmpty;
+          _tracks.addAll(imported);
+          try {
+            await _save();
+          } catch (_) {
+            _tracks.removeWhere(imported.contains);
+            rethrow;
+          }
+
+          if (wasEmpty) {
+            await player.setAudioSources(
+              _tracks.map(_sourceFor).toList(),
+              preload: false,
+            );
+          } else {
+            await player.addAudioSources(imported.map(_sourceFor).toList());
+          }
+        } finally {
+          for (final track in imported.where(
+            (track) => !_tracks.contains(track),
+          )) {
+            await _fileFor(track).delete();
+          }
+        }
+      });
 
   Future<void> select(Track track) => _run('Не удалось открыть трек', () async {
     final index = _tracks.indexOf(track);
@@ -189,23 +203,26 @@ class MusicLibrary extends ChangeNotifier {
     _startPlayback();
   });
 
-  Future<void> toggle() => _run('Не удалось управлять воспроизведением', () async {
-    if (_tracks.isEmpty) return;
-    if (player.playing && player.processingState != ProcessingState.completed) {
-      await player.pause();
-      return;
-    }
-    if (player.processingState == ProcessingState.completed) {
-      _clock.reset();
-      await player.seek(Duration.zero, index: player.currentIndex);
-    }
-    _startPlayback();
-  });
+  Future<void> toggle() =>
+      _run('Не удалось управлять воспроизведением', () async {
+        if (_tracks.isEmpty) return;
+        if (player.playing &&
+            player.processingState != ProcessingState.completed) {
+          await player.pause();
+          return;
+        }
+        if (player.processingState == ProcessingState.completed) {
+          _clock.reset();
+          await player.seek(Duration.zero, index: player.currentIndex);
+        }
+        _startPlayback();
+      });
 
-  Future<void> seek(Duration position) => _run('Не удалось перемотать трек', () async {
-    _clock.reset();
-    await player.seek(position);
-  });
+  Future<void> seek(Duration position) =>
+      _run('Не удалось перемотать трек', () async {
+        _clock.reset();
+        await player.seek(position);
+      });
 
   Future<void> skip({required bool next}) =>
       _run('Не удалось переключить трек', () async {
@@ -218,22 +235,31 @@ class MusicLibrary extends ChangeNotifier {
       });
 
   void _startPlayback() {
-    unawaited(player.play().catchError((Object _) {
-      error = 'Не удалось воспроизвести файл';
-      notifyListeners();
-    }));
+    unawaited(
+      player.play().catchError((Object _) {
+        error = 'Не удалось воспроизвести файл';
+        notifyListeners();
+      }),
+    );
   }
 
   void _recordPosition(Duration position) {
     final track = current;
-    if (track == null || !player.playing ||
+    if (track == null ||
+        !player.playing ||
         player.processingState != ProcessingState.ready) {
       _clock.reset();
       return;
     }
-    final elapsed = _clock.sample(track.id, position, _stopwatch.elapsed).inMilliseconds;
+    final elapsed = _clock
+        .sample(track.id, position, _stopwatch.elapsed)
+        .inMilliseconds;
     if (elapsed == 0) return;
-    _listened.update(track.id, (value) => value + elapsed, ifAbsent: () => elapsed);
+    _listened.update(
+      track.id,
+      (value) => value + elapsed,
+      ifAbsent: () => elapsed,
+    );
     _unsavedMs += elapsed;
     if (_unsavedMs >= 5000) unawaited(flush());
   }
