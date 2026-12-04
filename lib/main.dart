@@ -41,6 +41,13 @@ class KonturApp extends StatelessWidget {
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: _ink,
+        navigationBarTheme: NavigationBarThemeData(
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              color: states.contains(WidgetState.selected) ? _accent : _muted,
+            ),
+          ),
+        ),
         colorScheme: const ColorScheme.dark(
           surface: _panel,
           onSurface: _text,
