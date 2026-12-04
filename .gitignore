@@ -1,0 +1,14 @@
+.dart_tool/
+.flutter-plugins-dependencies
+.idea/
+.vscode/
+build/
+coverage/
+*.iml
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+**/key.properties
+**/local.properties
+.DS_Store

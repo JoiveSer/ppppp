@@ -1,0 +1,23 @@
+name: kontur_player
+description: A local music library, player and listening history.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  audio_session: 0.2.4
+  file_picker: 10.3.10
+  just_audio: 0.10.6
+  just_audio_background: 0.0.1-beta.17
+  path_provider: 2.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

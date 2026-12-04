@@ -1,0 +1,61 @@
+name: Mobile builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.41.9
+  FLUTTER_COMMIT: 00b0c91f06209d9e4a41f71b7a512d6eb3b9c694
+
+jobs:
+  ios:
+    name: iOS simulator
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Flutter
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Generate the standard platform projects
+        run: |
+          python3 ci/bootstrap_platforms.py "$RUNNER_TEMP/platform-template"
+          dart format lib test
+          mkdir "$RUNNER_TEMP/generated"
+          cp -R android ios lib test .metadata "$RUNNER_TEMP/generated/"
+          flutter pub get
+          cp pubspec.lock "$RUNNER_TEMP/generated/"
+          tar -czf "$RUNNER_TEMP/generated-platforms.tar.gz" -C "$RUNNER_TEMP/generated" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: generated-platforms
+          path: ${{ runner.temp }}/generated-platforms.tar.gz
+          retention-days: 3
+      - name: Analyze and test
+        run: |
+          flutter analyze
+          flutter test
+      - name: Build iOS simulator app
+        run: |
+          flutter build ios --simulator --debug
+          ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app "$RUNNER_TEMP/Kontur-iOS-Simulator.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Kontur-iOS-Simulator
+          path: ${{ runner.temp }}/Kontur-iOS-Simulator.zip
+          retention-days: 14
