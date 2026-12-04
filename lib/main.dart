@@ -5,14 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
+import 'dot_artwork.dart';
 import 'music_library.dart';
 
-const _ink = Color(0xFF101222);
-const _panel = Color(0xFF1C2037);
-const _text = Color(0xFFF2F0FF);
-const _muted = Color(0xFFB8BCDB);
-const _accent = Color(0xFFD7F78B);
-const _violet = Color(0xFF9B90F1);
+const _ink = Color(0xFF080808);
+const _panel = Color(0xFF151515);
+const _border = Color(0xFF262626);
+const _text = Color(0xFFF5F3EF);
+const _muted = Color(0xFFA3A3A3);
+const _accent = Color(0xFFF4F2ED);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,19 +42,13 @@ class KonturApp extends StatelessWidget {
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: _ink,
-        navigationBarTheme: NavigationBarThemeData(
-          iconTheme: WidgetStateProperty.resolveWith(
-            (states) => IconThemeData(
-              color: states.contains(WidgetState.selected) ? _accent : _muted,
-            ),
-          ),
-        ),
         colorScheme: const ColorScheme.dark(
           surface: _panel,
           onSurface: _text,
           primary: _accent,
           onPrimary: _ink,
-          secondary: _violet,
+          secondary: _muted,
+          surfaceContainerHighest: _border,
         ),
       ),
       home: MusicHome(library: library),
@@ -75,6 +70,8 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
   String _query = '';
 
   MusicLibrary get _library => widget.library;
+
+  void _showTab(int tab) => setState(() => _tab = tab);
 
   @override
   void initState() {
@@ -121,15 +118,17 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
                 Expanded(
                   child: switch (_tab) {
                     0 => _home(current),
-                    1 => _collection(),
+                    1 => _collection(search: false),
+                    2 => _collection(search: true),
                     _ => _history(),
                   },
                 ),
               ],
             ),
           ),
-          bottomNavigationBar: ColoredBox(
-            color: _ink,
+          bottomNavigationBar: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 3, 16, 7),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -139,26 +138,7 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
                     library: _library,
                     onOpen: () => _openPlayer(context),
                   ),
-                NavigationBar(
-                  backgroundColor: _ink,
-                  indicatorColor: _panel,
-                  selectedIndex: _tab,
-                  onDestinationSelected: (tab) => setState(() => _tab = tab),
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.graphic_eq),
-                      label: 'Главная',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.library_music_outlined),
-                      label: 'Медиатека',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.history),
-                      label: 'История',
-                    ),
-                  ],
-                ),
+                _Dock(selected: _tab, onSelect: _showTab),
               ],
             ),
           ),
@@ -168,28 +148,29 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
   }
 
   Widget _header() {
-    final title = ['Контур', 'Медиатека', 'История'][_tab];
+    final title = ['контур.', 'Медиатека', 'Поиск', 'История'][_tab];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(18, 7, 18, 5),
       child: Row(
         children: [
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                fontSize: 32,
+              style: TextStyle(
+                fontSize: _tab == 0 ? 25 : 29,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -1.3,
+                letterSpacing: -1.0,
               ),
             ),
           ),
-          IconButton.filledTonal(
-            tooltip: 'Импорт аудио',
-            onPressed: _library.ready && !_library.working
-                ? _library.importAudio
-                : null,
-            icon: const Icon(Icons.add),
-          ),
+          if (_tab == 1)
+            IconButton.filledTonal(
+              tooltip: 'Импорт аудио',
+              onPressed: _library.ready && !_library.working
+                  ? _library.importAudio
+                  : null,
+              icon: const Icon(Icons.add),
+            ),
         ],
       ),
     );
@@ -199,81 +180,127 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
     final tracks = _library.tracks;
     return ListView(
       key: const PageStorageKey('home'),
-      padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       children: [
-        _Cover(
-          seed: current?.title ?? 'Контур',
-          child: Padding(
-            padding: const EdgeInsets.all(21),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(
-                  current?.title ?? 'Твоя музыка',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: !_library.ready || _library.working
-                      ? null
-                      : current == null
-                      ? _library.importAudio
-                      : () => _openPlayer(context),
-                  icon: Icon(current == null ? Icons.add : Icons.graphic_eq),
-                  label: Text(
-                    current == null ? 'Добавить аудио' : 'Открыть плеер',
-                  ),
-                ),
-              ],
-            ),
-          ),
+        const AspectRatio(
+          aspectRatio: 1.72,
+          child: DotArtwork(motif: ArtworkMotif.feature),
         ),
-        if (tracks.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          const _SectionTitle('Недавно добавленные'),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    current?.title ?? 'Твоя музыка',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                      height: 1.04,
+                      letterSpacing: -1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    current == null
+                        ? 'Добавь треки из файлов'
+                        : 'Сейчас в плеере',
+                    style: const TextStyle(color: _muted, fontSize: 14),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            IconButton.filled(
+              tooltip: current == null ? 'Добавить аудио' : 'Открыть плеер',
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(58),
+                iconSize: 28,
+              ),
+              onPressed: !_library.ready || _library.working
+                  ? null
+                  : current == null
+                  ? _library.importAudio
+                  : () => _openPlayer(context),
+              icon: Icon(
+                current == null ? Icons.add_rounded : Icons.play_arrow_rounded,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              flex: 6,
+              child: _HomeTile(
+                label: 'Медиатека',
+                value: 'Файлы: ${tracks.length}',
+                motif: ArtworkMotif.records,
+                onTap: () => _showTab(1),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 5,
+              child: _HomeTile(
+                label: 'Прослушано',
+                value: _time(_library.totalListened),
+                motif: ArtworkMotif.pulse,
+                onTap: () => _showTab(3),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const _SectionTitle('Недавние'),
+        if (tracks.isEmpty)
+          const _EmptyMessage('Новые треки появятся здесь.')
+        else
           for (final track in tracks.reversed.take(6))
             _TrackTile(
               track: track,
               active: track == current,
               onTap: () => _library.select(track),
             ),
-        ],
       ],
     );
   }
 
-  Widget _collection() {
+  Widget _collection({required bool search}) {
     final tracks = _library.tracks;
+    final needle = _query.trim().toLowerCase();
     final results = tracks.where(
-      (track) => track.title.toLowerCase().contains(_query),
+      (track) => !search || track.title.toLowerCase().contains(needle),
     );
     return ListView(
-      key: const PageStorageKey('collection'),
-      padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
+      key: PageStorageKey(search ? 'search' : 'collection'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       children: [
-        if (tracks.isEmpty)
-          const _EmptyMessage('Здесь появятся импортированные треки.')
-        else ...[
+        if (search) ...[
           TextFormField(
             initialValue: _query,
-            onChanged: (query) =>
-                setState(() => _query = query.trim().toLowerCase()),
+            onChanged: (query) => setState(() => _query = query),
             decoration: const InputDecoration(
-              hintText: 'Поиск по медиатеке',
+              hintText: 'Название трека',
               prefixIcon: Icon(Icons.search),
               filled: true,
+              fillColor: _panel,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(18)),
+                borderSide: BorderSide.none,
+                borderRadius: BorderRadius.all(Radius.circular(14)),
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+        ],
+        if (tracks.isEmpty)
+          const _EmptyMessage('В медиатеке пока нет треков.')
+        else ...[
+          const _SectionTitle('Треки'),
           if (results.isEmpty) const _EmptyMessage('Совпадений нет.'),
           for (final track in results)
             _TrackTile(
@@ -348,6 +375,128 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
   }
 }
 
+class _Dock extends StatelessWidget {
+  const _Dock({required this.selected, required this.onSelect});
+
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  static const destinations = [
+    (Icons.graphic_eq_rounded, 'Главная'),
+    (Icons.folder_outlined, 'Файлы'),
+    (Icons.search_rounded, 'Поиск'),
+    (Icons.history_rounded, 'История'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: _panel,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(19),
+        side: const BorderSide(color: _border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          children: [
+            for (final (index, (icon, label)) in destinations.indexed)
+              Expanded(
+                child: Semantics(
+                  selected: selected == index,
+                  button: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(15),
+                    onTap: () => onSelect(index),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      decoration: selected == index
+                          ? BoxDecoration(
+                              color: _border,
+                              borderRadius: BorderRadius.circular(15),
+                            )
+                          : null,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            icon,
+                            size: 21,
+                            color: selected == index ? _text : _muted,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: selected == index ? _text : _muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeTile extends StatelessWidget {
+  const _HomeTile({
+    required this.label,
+    required this.value,
+    required this.motif,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final ArtworkMotif motif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: _panel,
+      borderRadius: BorderRadius.circular(13),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(11),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 65,
+                width: double.infinity,
+                child: DotArtwork(motif: motif),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(value, style: const TextStyle(fontSize: 12, color: _muted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PlayerScreen extends StatelessWidget {
   const _PlayerScreen({required this.library});
 
@@ -361,7 +510,14 @@ class _PlayerScreen extends StatelessWidget {
         final track = library.current;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Плеер'),
+            leading: IconButton(
+              tooltip: 'Свернуть плеер',
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            ),
+            automaticallyImplyLeading: false,
+            centerTitle: true,
+            title: const Text('Сейчас играет', style: TextStyle(fontSize: 14)),
             backgroundColor: _ink,
             actions: [
               IconButton(
@@ -378,15 +534,29 @@ class _PlayerScreen extends StatelessWidget {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
                   children: [
-                    _Cover(seed: track?.title ?? 'Контур', ratio: 1),
-                    const SizedBox(height: 24),
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: _TrackArtwork(title: track?.title ?? 'Контур'),
+                    ),
+                    const SizedBox(height: 19),
                     Text(
                       track?.title ?? 'Выбери трек в очереди',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 28,
+                        fontSize: 26,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -0.7,
                       ),
                     ),
+                    if (track != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Text(
+                          track.extension.toUpperCase(),
+                          style: const TextStyle(color: _muted, fontSize: 13),
+                        ),
+                      ),
                     if (library.error case final error?)
                       Text(
                         error,
@@ -394,31 +564,42 @@ class _PlayerScreen extends StatelessWidget {
                       ),
                     const SizedBox(height: 12),
                     _Timeline(library: library),
-                    const SizedBox(height: 18),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton(
-                          tooltip: 'Предыдущий трек',
-                          onPressed: library.player.hasPrevious
-                              ? () => library.skip(next: false)
-                              : null,
-                          icon: const Icon(
-                            Icons.skip_previous_rounded,
-                            size: 34,
-                          ),
+                    const SizedBox(height: 16),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: _panel,
+                        borderRadius: BorderRadius.circular(23),
+                        border: Border.all(color: _border),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            IconButton(
+                              tooltip: 'Предыдущий трек',
+                              onPressed: library.player.hasPrevious
+                                  ? () => library.skip(next: false)
+                                  : null,
+                              icon: const Icon(
+                                Icons.skip_previous_rounded,
+                                size: 30,
+                              ),
+                            ),
+                            _PlayButton(library: library, large: true),
+                            IconButton(
+                              tooltip: 'Следующий трек',
+                              onPressed: library.player.hasNext
+                                  ? () => library.skip(next: true)
+                                  : null,
+                              icon: const Icon(
+                                Icons.skip_next_rounded,
+                                size: 30,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 20),
-                        _PlayButton(library: library, large: true),
-                        const SizedBox(width: 20),
-                        IconButton(
-                          tooltip: 'Следующий трек',
-                          onPressed: library.player.hasNext
-                              ? () => library.skip(next: true)
-                              : null,
-                          icon: const Icon(Icons.skip_next_rounded, size: 34),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -496,26 +677,40 @@ class _TimelineState extends State<_Timeline> {
                 .toDouble();
             return Column(
               children: [
-                Slider(
-                  max: maximum,
-                  value: value,
-                  onChanged: duration > Duration.zero
-                      ? (position) => setState(() => _dragMs = position)
-                      : null,
-                  onChangeEnd: (position) async {
-                    await widget.library.seek(
-                      Duration(milliseconds: position.round()),
-                    );
-                    if (mounted) setState(() => _dragMs = null);
-                  },
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 5,
+                    ),
+                  ),
+                  child: Slider(
+                    max: maximum,
+                    value: value,
+                    onChanged: duration > Duration.zero
+                        ? (position) => setState(() => _dragMs = position)
+                        : null,
+                    onChangeEnd: (position) async {
+                      await widget.library.seek(
+                        Duration(milliseconds: position.round()),
+                      );
+                      if (mounted) setState(() => _dragMs = null);
+                    },
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(_time(Duration(milliseconds: value.round()))),
-                      Text(_time(duration)),
+                      Text(
+                        _time(Duration(milliseconds: value.round())),
+                        style: const TextStyle(color: _muted, fontSize: 12),
+                      ),
+                      Text(
+                        _time(duration),
+                        style: const TextStyle(color: _muted, fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
@@ -542,14 +737,22 @@ class _MiniPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Material(
         color: _panel,
-        borderRadius: BorderRadius.circular(19),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(15),
+          side: const BorderSide(color: _border),
+        ),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
+          dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
           onTap: onOpen,
-          leading: const Icon(Icons.graphic_eq, color: _accent),
+          leading: SizedBox.square(
+            dimension: 39,
+            child: _TrackArtwork(title: track.title, small: true),
+          ),
           title: Text(
             track.title,
             maxLines: 1,
@@ -573,15 +776,13 @@ class _PlayButton extends StatelessWidget {
     final player = library.player;
     final playing =
         player.playing && player.processingState != ProcessingState.completed;
-    return IconButton.filled(
+    return IconButton(
       tooltip: playing ? 'Пауза' : 'Воспроизвести',
       onPressed: library.working ? null : library.toggle,
-      style: large
-          ? IconButton.styleFrom(minimumSize: const Size.square(68))
-          : null,
+      style: IconButton.styleFrom(minimumSize: Size.square(large ? 55 : 42)),
       icon: Icon(
         playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-        size: large ? 38 : 24,
+        size: large ? 40 : 24,
       ),
     );
   }
@@ -604,23 +805,23 @@ class _TrackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 3),
+      dense: true,
+      minVerticalPadding: 5,
       onTap: onTap,
-      leading: Container(
-        width: 43,
-        height: 43,
-        decoration: BoxDecoration(
-          color: _panel,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          active ? Icons.graphic_eq : Icons.audio_file_outlined,
-          color: active ? _accent : _violet,
-        ),
+      selected: active,
+      selectedColor: _text,
+      leading: SizedBox.square(
+        dimension: 43,
+        child: _TrackArtwork(title: track.title, small: true),
       ),
       title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        track.extension.toUpperCase(),
+        style: const TextStyle(color: _muted, fontSize: 11),
+      ),
       trailing: detail == null
-          ? null
-          : Text(detail!, style: const TextStyle(color: _muted)),
+          ? (active ? const Icon(Icons.graphic_eq_rounded, size: 19) : null)
+          : Text(detail!, style: const TextStyle(color: _muted, fontSize: 12)),
     );
   }
 }
@@ -635,7 +836,11 @@ class _SectionTitle extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       title,
-      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+      style: const TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+      ),
     ),
   );
 }
@@ -647,74 +852,37 @@ class _EmptyMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 24),
-    child: Text(message, style: const TextStyle(color: _muted, fontSize: 16)),
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Text(message, style: const TextStyle(color: _muted, fontSize: 14)),
   );
 }
 
-class _Cover extends StatelessWidget {
-  const _Cover({required this.seed, this.ratio = 1.45, this.child});
+class _TrackArtwork extends StatelessWidget {
+  const _TrackArtwork({required this.title, this.small = false});
 
-  final String seed;
-  final double ratio;
-  final Widget? child;
+  final String title;
+  final bool small;
 
   @override
-  Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: ratio,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(25),
-        child: CustomPaint(
-          painter: _SignalArt(
-            seed.codeUnits.fold(0, (value, unit) => value + unit),
-          ),
-          child: child ?? const SizedBox.expand(),
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(small ? 7 : 13),
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF303030), Color(0xFF101010)],
         ),
       ),
-    );
-  }
-}
-
-class _SignalArt extends CustomPainter {
-  const _SignalArt(this.seed);
-
-  final int seed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bounds = Offset.zero & size;
-    final gradient = LinearGradient(
-      begin: Alignment.bottomLeft,
-      end: Alignment.topRight,
-      colors: [
-        const Color(0xFF211B45),
-        Color.lerp(const Color(0xFF265265), _violet, (seed % 13) / 26)!,
-      ],
-    );
-    canvas.drawRect(bounds, Paint()..shader = gradient.createShader(bounds));
-
-    final unit = size.shortestSide;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = unit / 165;
-    canvas.save();
-    canvas.translate(size.width * 0.77, size.height * 0.29);
-    canvas.rotate(0.21 + (seed % 9) * 0.03);
-    for (var line = 1; line <= 13; line++) {
-      final width = unit * (0.16 + line * 0.08);
-      final height = width * 0.67;
-      paint.color = _accent.withValues(alpha: 0.54 - line * 0.027);
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset.zero, width: width, height: height),
-        paint,
-      );
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_SignalArt oldDelegate) => oldDelegate.seed != seed;
+      child: DotArtwork(
+        motif: ArtworkMotif.track,
+        seed: title.codeUnits.fold(
+          0,
+          (value, unit) => (value * 31 + unit) % 997,
+        ),
+      ),
+    ),
+  );
 }
 
 String _time(Duration duration) {
