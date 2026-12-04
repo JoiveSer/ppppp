@@ -94,8 +94,11 @@ void main() {
     );
     await _waitFor(tester, () => !library.working);
     expect(library.error, isNull);
-    await tester.ensureVisible(find.widgetWithText(ListTile, name));
-    await tester.tap(find.widgetWithText(ListTile, name));
+    await tester.tap(find.text('Файлы'));
+    await tester.pumpAndSettle();
+    final importedRow = find.widgetWithText(ListTile, name);
+    expect(importedRow, findsOneWidget);
+    await tester.tap(importedRow);
 
     await _waitFor(
       tester,

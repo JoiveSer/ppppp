@@ -34,6 +34,25 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Restore locked dependencies
         run: flutter pub get --enforce-lockfile
+      - name: Start iPhone simulator
+        run: |
+          device="$(python3 - <<'PY'
+          import json
+          import subprocess
+
+          devices = json.loads(subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "-j"]
+          ))["devices"]
+          for runtime in sorted(devices, reverse=True):
+              for device in devices[runtime]:
+                  if device["name"].startswith("iPhone"):
+                      print(device["udid"])
+                      raise SystemExit(0)
+          raise SystemExit("No available iPhone simulator")
+          PY
+          )"
+          xcrun simctl boot "$device"
+          echo "KONTUR_SIMULATOR=$device" >> "$GITHUB_ENV"
       - name: Build iOS simulator app
         run: |
           flutter build ios --simulator --debug --no-pub
@@ -56,31 +75,15 @@ jobs:
           if-no-files-found: error
       - name: Smoke test in iPhone simulator
         run: |
-          device="$(python3 - <<'PY'
-          import json
-          import subprocess
-
-          devices = json.loads(subprocess.check_output(
-              ["xcrun", "simctl", "list", "devices", "available", "-j"]
-          ))["devices"]
-          for runtime in sorted(devices, reverse=True):
-              for device in devices[runtime]:
-                  if device["name"].startswith("iPhone"):
-                      print(device["udid"])
-                      raise SystemExit(0)
-          raise SystemExit("No available iPhone simulator")
-          PY
-          )"
-          xcrun simctl boot "$device"
+          device="$KONTUR_SIMULATOR"
           xcrun simctl bootstatus "$device" -b
           app=build/ios/iphonesimulator/Runner.app
           xcrun simctl install "$device" "$app"
           bundle_id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
           xcrun simctl launch "$device" "$bundle_id"
-          sleep 3
+          sleep 15
           xcrun simctl io "$device" screenshot "$RUNNER_TEMP/Kontur-iOS.png"
           xcrun simctl terminate "$device" "$bundle_id"
-          echo "KONTUR_SIMULATOR=$device" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Kontur-iOS-Screenshot
