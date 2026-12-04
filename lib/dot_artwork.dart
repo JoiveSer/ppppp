@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-enum ArtworkMotif { records, pulse, track }
+enum ArtworkMotif { feature, records, pulse, track }
 
 class DotArtwork extends StatelessWidget {
   const DotArtwork({super.key, required this.motif, this.seed = 0});
@@ -28,13 +28,14 @@ class _DotPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    const spacing = 3.5;
+    final spacing = motif == ArtworkMotif.feature ? 4.3 : 3.5;
     final paint = Paint();
     for (var y = spacing / 2; y < size.height; y += spacing) {
       for (var x = spacing / 2; x < size.width; x += spacing) {
         final u = x / size.width * 2 - 1;
         final v = y / size.height * 2 - 1;
         final light = switch (motif) {
+          ArtworkMotif.feature => _disc(u, v, 0.38),
           ArtworkMotif.records => _records(u, v),
           ArtworkMotif.pulse => _pulse(u, v),
           ArtworkMotif.track => _disc(u, v, (seed % 19 - 9) / 16),

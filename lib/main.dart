@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
-import 'ascii_disc.dart';
 import 'dot_artwork.dart';
 import 'music_library.dart';
 import 'soundcloud.dart';
@@ -184,7 +183,10 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
       key: const PageStorageKey('home'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       children: [
-        const AspectRatio(aspectRatio: 1.72, child: AsciiDisc()),
+        const AspectRatio(
+          aspectRatio: 1.72,
+          child: DotArtwork(motif: ArtworkMotif.feature),
+        ),
         Row(
           children: [
             Expanded(
