@@ -434,7 +434,9 @@ class _TimelineState extends State<_Timeline> {
           initialData: player.position,
           builder: (context, positionSnapshot) {
             final current = positionSnapshot.data ?? Duration.zero;
-            final value = (_dragMs ?? current.inMilliseconds.toDouble()).clamp(0.0, maximum);
+            final value = (_dragMs ?? current.inMilliseconds.toDouble())
+                .clamp(0.0, maximum)
+                .toDouble();
             return Column(
               children: [
                 Slider(

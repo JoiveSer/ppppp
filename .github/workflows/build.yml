@@ -19,7 +19,7 @@ env:
 
 jobs:
   ios:
-    name: iOS simulator
+    name: iOS build
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -35,6 +35,64 @@ jobs:
       - name: Generate the standard platform projects
         run: |
           python3 ci/bootstrap_platforms.py "$RUNNER_TEMP/platform-template"
+          flutter pub get
+      - name: Build iOS simulator app
+        run: |
+          flutter build ios --simulator --debug
+          ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app "$RUNNER_TEMP/Kontur-iOS-Simulator.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Kontur-iOS-Simulator
+          path: ${{ runner.temp }}/Kontur-iOS-Simulator.zip
+          retention-days: 14
+          if-no-files-found: error
+      - name: Build unsigned iPhone app
+        run: |
+          flutter build ios --release --no-codesign
+          ditto -c -k --keepParent build/ios/iphoneos/Runner.app "$RUNNER_TEMP/Kontur-iOS-Unsigned.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Kontur-iOS-Unsigned
+          path: ${{ runner.temp }}/Kontur-iOS-Unsigned.zip
+          retention-days: 14
+          if-no-files-found: error
+      - name: Smoke test in iPhone simulator
+        run: |
+          device="$(xcrun simctl list devices available -j | python3 -c 'import json, sys; print(next(device["udid"] for runtime in sorted(json.load(sys.stdin)["devices"].items(), reverse=True) for device in runtime[1] if device["name"].startswith("iPhone")))' )"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          app=build/ios/iphonesimulator/Runner.app
+          xcrun simctl install "$device" "$app"
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+          xcrun simctl launch "$device" "$bundle_id"
+          sleep 3
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/Kontur-iOS.png"
+          xcrun simctl terminate "$device" "$bundle_id"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Kontur-iOS-Screenshot
+          path: ${{ runner.temp }}/Kontur-iOS.png
+          retention-days: 14
+          if-no-files-found: error
+
+  android:
+    name: Analyze, test and build Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Flutter and Java
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Generate the standard platform projects
+        run: |
+          python3 ci/bootstrap_platforms.py "$RUNNER_TEMP/platform-template"
           dart format lib test
           mkdir "$RUNNER_TEMP/generated"
           cp -R android ios lib test .metadata "$RUNNER_TEMP/generated/"
@@ -46,16 +104,18 @@ jobs:
           name: generated-platforms
           path: ${{ runner.temp }}/generated-platforms.tar.gz
           retention-days: 3
+          if-no-files-found: error
       - name: Analyze and test
         run: |
           flutter analyze
           flutter test
-      - name: Build iOS simulator app
+      - name: Build debug APK
         run: |
-          flutter build ios --simulator --debug
-          ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app "$RUNNER_TEMP/Kontur-iOS-Simulator.zip"
+          flutter build apk --debug
+          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/Kontur-Android-debug.apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Kontur-iOS-Simulator
-          path: ${{ runner.temp }}/Kontur-iOS-Simulator.zip
+          name: Kontur-Android-debug
+          path: ${{ runner.temp }}/Kontur-Android-debug.apk
           retention-days: 14
+          if-no-files-found: error
