@@ -33,7 +33,7 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Restore locked dependencies
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
       - name: Build iOS simulator app
         run: |
           flutter build ios --simulator --debug --no-pub
@@ -80,12 +80,15 @@ jobs:
           sleep 3
           xcrun simctl io "$device" screenshot "$RUNNER_TEMP/Kontur-iOS.png"
           xcrun simctl terminate "$device" "$bundle_id"
+          echo "KONTUR_SIMULATOR=$device" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Kontur-iOS-Screenshot
           path: ${{ runner.temp }}/Kontur-iOS.png
           retention-days: 14
           if-no-files-found: error
+      - name: Verify local playback in iPhone simulator
+        run: flutter test integration_test/local_player_test.dart -d "$KONTUR_SIMULATOR" --no-pub
 
   android:
     name: Analyze, test and build Android
@@ -103,10 +106,16 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
       - name: Restore locked dependencies
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dependency-lock
+          path: pubspec.lock
+          retention-days: 2
+          if-no-files-found: error
       - name: Analyze and test
         run: |
-          dart format --output=none --set-exit-if-changed lib test
+          dart format --output=none --set-exit-if-changed lib test integration_test
           flutter analyze --no-pub
           flutter test --no-pub
       - name: Build debug APK

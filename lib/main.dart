@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
+import 'ascii_disc.dart';
 import 'dot_artwork.dart';
 import 'music_library.dart';
+import 'soundcloud.dart';
 
 const _ink = Color(0xFF080808);
 const _panel = Color(0xFF151515);
@@ -182,10 +184,7 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
       key: const PageStorageKey('home'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       children: [
-        const AspectRatio(
-          aspectRatio: 1.72,
-          child: DotArtwork(motif: ArtworkMotif.feature),
-        ),
+        const AspectRatio(aspectRatio: 1.72, child: AsciiDisc()),
         Row(
           children: [
             Expanded(
@@ -295,7 +294,16 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            leading: const Icon(Icons.cloud_outlined),
+            title: const Text('SoundCloud'),
+            subtitle: const Text('Открыть трек или плейлист по ссылке'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openSoundCloud,
+          ),
+          const SizedBox(height: 12),
         ],
         if (tracks.isEmpty)
           const _EmptyMessage('В медиатеке пока нет треков.')
@@ -372,6 +380,14 @@ class _MusicHomeState extends State<MusicHome> with WidgetsBindingObserver {
         builder: (_) => _PlayerScreen(library: _library),
       ),
     );
+  }
+
+  Future<void> _openSoundCloud() async {
+    if (_library.player.playing) await _library.player.pause();
+    if (!mounted) return;
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const SoundCloudScreen()));
   }
 }
 
